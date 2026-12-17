@@ -52,6 +52,9 @@
   new ResizeObserver(sizeCanvas).observe(frame);
   window.addEventListener('resize', sizeCanvas);
   const queue = [], pointers = new Map();
+  const walk=$('walk'),ring=walk.querySelector('.stick-ring'),thumb=walk.querySelector('.stick-thumb');
+  const directions=Object.fromEntries(Array.from(walk.querySelectorAll('[data-act]'),b=>[b.dataset.act,b]));
+  let stick=null;
   let touch = phone;
   let screen = 'load', mode = '', state = [], panel = '', starting = false;
   const emit = name => queue.push(name);
@@ -65,6 +68,7 @@
     }
   };
   const clear = () => {
+    resetStick();
     for (const id of [...pointers.keys()]) release(id);
     emit('clear');
   };
@@ -193,9 +197,6 @@
     pointers.set(id,b);
     b.classList.add('held');
   }
-  // Cache the hit regions until the next layout change. A continuous
-  // two-finger slide must not force synchronous DOM hit tests every move.
-  const walk=$('walk');
   // Appearance preferences are independent from the Godot save and hit areas.
   const padPrefs={
     size:{small:'小',normal:'中',large:'大'},
@@ -227,33 +228,66 @@
       }
     }
   }
-  let padRects=null;
-  const resetPad=()=>{ padRects=null; };
-  window.addEventListener('resize',resetPad);
-  new ResizeObserver(resetPad).observe(walk);
-  function walkButton(x,y) {
-    if (!padRects) padRects=Array.from(walk.children,b=>[b,b.getBoundingClientRect()]);
-    for (const [b,r] of padRects) {
-      const dx=(x-r.left)/r.width-.5,dy=(y-r.top)/r.height-.5;
-      if (dx*dx+dy*dy<=.25) return b;
+  // Resolve the stick into the same held directions and single down press
+  // as the keyboard. Cache the geometry at touch start, not on every move.
+  function steer(e) {
+    const dx=e.clientX-stick.x, dy=e.clientY-stick.y;
+    const ax=Math.abs(dx), distance=Math.hypot(dx,dy);
+    const previous=pointers.get(stick.id);
+    const r=stick.radius;
+    let next=null;
+    // A narrow cone and separate enter/leave thresholds keep a small
+    // downward drift while running from dropping through a ledge.
+    const down=previous===directions.down;
+    if (dy>r*(down ? .28 : .44) && dy>ax*(down?1.05:1.55)) {
+      next=directions.down;
+    } else {
+      const side=dx<0 ? directions.left : directions.right;
+      if (ax>r*(previous===side ? .10 : .18) && ax>Math.abs(dy)*.35) next=side;
     }
-    return null;
+    if ((previous || null)!==next) press(stick.id,next);
+    const scale=distance>2 ? Math.min(1,stick.limit/distance) : 0;
+    const x=Math.round(dx*scale), y=Math.round(dy*scale);
+    if (stick.tx!==x || stick.ty!==y) {
+      thumb.style.transform='translate3d('+x+'px,'+y+'px,0)';
+      stick.tx=x;stick.ty=y;
+    }
   }
-  controls.addEventListener('pointerdown', e => {
+  function resetStick() {
+    if (!stick) return;
+    release(stick.id);
+    stick=null;
+    walk.classList.remove('steering');
+    thumb.style.removeProperty('transform');
+  }
+  window.addEventListener('resize',resetStick);
+  controls.addEventListener('pointerdown',e=>{
+    if (e.button!==0 || blocked || controls.hidden) return;
+    if (walk.contains(e.target)) {
+      e.preventDefault();
+      if (stick) return;
+      const rect=walk.getBoundingClientRect();
+      const limit=ring.getBoundingClientRect().width*.28;
+      walk.setPointerCapture(e.pointerId);
+      stick={id:e.pointerId,x:rect.left+rect.width/2,y:rect.top+rect.height/2,radius:rect.width/2,limit};
+      walk.classList.add('steering');
+      steer(e);
+      return;
+    }
     const b=e.target.closest('[data-act]');
-    if (!b || e.button!==0) return;
+    if (!b) return;
     e.preventDefault();
     b.setPointerCapture(e.pointerId);
     press(e.pointerId,b);
   });
-  controls.addEventListener('pointermove',e=>{
-    const b=pointers.get(e.pointerId);
-    if (!b || !b.closest('#walk')) return;
-    const target=walkButton(e.clientX,e.clientY);
-    if (target) press(e.pointerId,target);
+  walk.addEventListener('pointermove',e=>{
+    if (stick?.id===e.pointerId) steer(e);
   });
   for (const type of ['pointerup','pointercancel','lostpointercapture']) {
-    controls.addEventListener(type,e=>release(e.pointerId));
+    controls.addEventListener(type,e=>{
+      if (stick?.id===e.pointerId) resetStick();
+      else release(e.pointerId);
+    });
   }
   function add(parent,label,action,style='') {
     const b=document.createElement('button');
@@ -351,7 +385,7 @@
       list.className='list pad-options';
       padSettings(list);
       const note=document.createElement('p');
-      note.textContent='只改变按键外观，手指能点到的范围不变。';
+      note.textContent='摇杆左右拨动可移动，向下拨可穿过平台。';
       sheet.append(note);
     } else if (panel==='wide') {
       h.textContent='在 iPhone 上横屏玩';

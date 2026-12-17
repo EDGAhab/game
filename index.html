@@ -8,12 +8,12 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="多乐大冒险">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="manifest" href="game.webmanifest?v=0187">
+<link rel="manifest" href="game.webmanifest?v=0188">
 <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
 <title>多乐营救爸爸妈妈大作战！</title>
 <meta name="description" content="玩偶把爸爸妈妈藏进了梦里。和多乐一起穿过风铃镇，找回三件宝贝，挑战金冠蜂后。">
 <link rel="icon" href="paw.svg">
-<link rel="stylesheet" href="game.css?v=0187">
+<link rel="stylesheet" href="game.css?v=0188">
 <link rel="preload" as="image" href="title.webp">
 
 </head>
@@ -30,10 +30,13 @@
   </div>
   <button id="wide-help" hidden aria-haspopup="dialog">隐藏工具栏</button>
   <div id="controls" hidden>
-    <div id="walk">
-      <button data-act="left" aria-label="向左"><svg viewBox="0 0 28 28"><path d="M18 5 8 14l10 9Z"/></svg></button>
-      <button data-act="right" aria-label="向右"><svg viewBox="0 0 28 28"><path d="m10 5 10 9-10 9Z"/></svg></button>
-      <button data-act="down" aria-label="下穿平台"><svg viewBox="0 0 28 28"><path d="m5 10 9 10 9-10Z"/></svg></button>
+    <div id="walk" role="group" aria-label="移动摇杆，左右拨动移动，向下拨穿过平台">
+      <div class="stick-ring">
+        <button data-act="left" aria-label="向左"><svg viewBox="0 0 16 20" aria-hidden="true"><path d="m11 3-7 7 7 7"/></svg></button>
+        <button data-act="right" aria-label="向右"><svg viewBox="0 0 16 20" aria-hidden="true"><path d="m5 3 7 7-7 7"/></svg></button>
+        <button data-act="down" aria-label="下穿平台"><svg viewBox="0 0 20 16" aria-hidden="true"><path d="m3 5 7 7 7-7"/></svg></button>
+        <div class="stick-thumb" aria-hidden="true"><img src="paw.svg" alt="" draggable="false"></div>
+      </div>
     </div>
     <div id="fight">
       <button data-act="attack" aria-label="攻击">
@@ -100,8 +103,8 @@
 </section>
 <div id="fault" role="alert" hidden><p></p><button onclick="location.reload()">重新载入</button></div>
 <noscript>需要开启 JavaScript 才能进入游戏。</noscript>
-<script src="index.js?v=0187" defer></script>
+<script src="index.js?v=0188" defer></script>
 <script>const gameOptions={"args":[],"canvasResizePolicy":0,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"mobile.pck":34091956,"index.pck":74549620,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};</script>
-<script src="game.js?v=0187" defer></script>
+<script src="game.js?v=0188" defer></script>
 </body></html>
 
