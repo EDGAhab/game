@@ -17,7 +17,14 @@ progress::-webkit-progress-value{background:linear-gradient(90deg,#ffae3d,#fff3a
 [data-screen=ready] #canvas{cursor:pointer}
 [data-screen=ready] #start{display:flex}
 [data-screen=ready] #loading{display:none}
-#tips{display:none}
+#rotate{position:absolute;inset:0;display:grid;place-items:center;align-content:center;gap:14px;text-align:center;padding:24px}
+#rotate svg{width:min(34vw,150px);color:var(--gold);margin-bottom:16px}
+#rotate h1,#rotate p{margin:0}
+#rotate h1{font-size:clamp(22px,6.3vw,30px)}
+#rotate p{color:#b8dbde;font-size:16px}
+#landscape{margin-top:18px;background:var(--gold);color:#57351d;border-radius:28px;padding:12px 26px}
+body.rotated #stage{visibility:hidden}
+#fault{z-index:2}
 button{font:inherit;white-space:nowrap;cursor:pointer;color:var(--cream);font-weight:700;display:grid;place-content:center;justify-items:center;border:1.5px solid #fff7daac;background:#14394de8;box-shadow:0 3px #082638ac,inset 0 1px 2px #ffffff39;padding:0;outline-offset:3px}
 button>*{pointer-events:none}
 button:active,button.held{background:#ffdf86!important;color:#5c321e!important;transform:translateY(2px);box-shadow:0 0 12px #ffdd7899}
@@ -52,18 +59,6 @@ button:active,button.held{background:#ffdf86!important;color:#5c321e!important;t
 #sheet .close{margin:14px auto 0;width:100%;color:var(--ink);background:var(--cream)}
 #fault{text-align:center}
 #fault button{margin:auto}
-@media (orientation:portrait){
-  :root{--u:clamp(44px,min(14vw,10vh),84px)}
-  #stage{background:radial-gradient(ellipse at top,#246679,#112f45 65%)}
-  body.touch #frame{align-self:start;top:max(9vh,env(safe-area-inset-top));width:100%}
-  body.touch #tips{display:block;position:absolute;bottom:calc(var(--bottom) + 3px);color:#b3d4cf;font-size:13px;letter-spacing:.09em}
-  #walk,#fight{bottom:max(13vh,calc(var(--bottom) + 32px))}
-  #controls #context,#controls #retry{bottom:calc(max(13vh,calc(var(--bottom) + 32px)) + 2.64 * var(--u))}
-  #controls #context{right:calc(var(--safe-r) + var(--u))}
-  #controls #retry{left:calc(var(--safe-l) + .4 * var(--u))}
-  #toolbar,[data-screen=play] #toolbar{bottom:auto;top:calc(max(9vh,env(safe-area-inset-top)) + 56.25vw + 3vh);width:94%;left:50%;transform:translateX(-50%)}
-  #gate{left:50%;bottom:auto;top:116%}
-}
 @media (max-height:365px){#sheet{padding:8px 12px}#sheet .list{gap:5px}#sheet button{min-height:34px}#sheet h2{margin:0 0 6px}#sheet .close{margin-top:6px}}
 @media (orientation:landscape) {
   [data-screen=map] #frame,.touch[data-screen=album] #frame {align-self:start;width:min(100vw,calc((100dvh - 53px - var(--bottom)) * 1.777778))}
@@ -74,23 +69,4 @@ button:active,button.held{background:#ffdf86!important;color:#5c321e!important;t
 @media (max-height:350px) and (orientation:landscape) {
   #toolbar button{min-height:35px;padding:6px 9px}
   #controls #context,#controls #retry{bottom:calc(var(--bottom) + 2.45 * var(--u))}
-}
-@media (max-aspect-ratio:4/5) and (max-height:650px) {
-  #walk,#fight{bottom:calc(var(--bottom) + 36px)}
-  #controls #context,#controls #retry{bottom:calc(var(--bottom) + 36px + 2.56 * var(--u))}
-}
-@media (orientation:portrait) and (max-aspect-ratio:4/5) {
-  #stage{--u:clamp(42px,14vw,76px)}
-}
-@media (orientation:portrait){
-  body.touch #frame{top:max(6dvh,env(safe-area-inset-top))}
-  #toolbar,[data-screen=play] #toolbar{top:calc(max(6dvh,env(safe-area-inset-top)) + 56.25vw + 3dvh)}
-  #gate{top:124%}
-  #walk,#fight{bottom:max(11dvh,calc(var(--bottom) + 28px))}
-  #controls #context,#controls #retry{bottom:calc(max(11dvh,calc(var(--bottom) + 28px)) + 2.65 * var(--u))}
-}
-@media (orientation:portrait) and (min-aspect-ratio:4/5){
-  #stage{--u:min(8.5vw,8vh)}
-  #walk,#fight{bottom:calc(var(--bottom) + 24px)}
-  #controls #context,#controls #retry{bottom:calc(var(--bottom) + 24px + 2.5 * var(--u))}
 }

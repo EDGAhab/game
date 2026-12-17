@@ -2,8 +2,36 @@
 (() => {
   const $ = id => document.getElementById(id);
   const canvas = $('canvas'), bar = $('toolbar'), sheet = $('sheet'), controls = $('controls');
+  // Godot keeps its 1152 × 648 design coordinates. Give WebGL the actual
+  // pixel size of the letterboxed frame, including zoom and HiDPI screens.
+  const frame = $('frame');
+  const phone = matchMedia('(pointer:coarse)').matches ||
+    (navigator.maxTouchPoints > 0 && !matchMedia('(hover:hover)').matches);
+  const portrait = matchMedia('(orientation:portrait)');
+  // During mobile WebKit rotations the media query can lag the window resize.
+  const isPortrait = () => phone && window.innerHeight > window.innerWidth;
+  let blocked = false;
+  let playWidth = 1152;
+  function sizeCanvas() {
+    const {width} = frame.getBoundingClientRect();
+    if (!width) return;
+    if (isPortrait()) return;
+    const active = document.body.dataset.screen === 'play';
+    const maxWidth = !phone ? 3840 : active ? playWidth : 1672;
+    const w = Math.min(maxWidth, Math.max(1152, Math.round(width * window.devicePixelRatio)));
+    const h = Math.round(w * 9 / 16);
+    if (canvas.width !== w) canvas.width = w;
+    if (canvas.height !== h) canvas.height = h;
+  }
+  function watchDensity() {
+    sizeCanvas();
+    matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`).addEventListener('change', watchDensity, {once:true});
+  }
+  watchDensity();
+  new ResizeObserver(sizeCanvas).observe(frame);
+  window.addEventListener('resize', sizeCanvas);
   const queue = [], pointers = new Map();
-  let touch = matchMedia('(pointer:coarse)').matches || (navigator.maxTouchPoints > 0 && !matchMedia('(hover:hover)').matches);
+  let touch = phone;
   let screen = 'load', mode = '', state = [], panel = '', starting = false;
   const emit = name => queue.push(name);
   const release = id => {
@@ -19,6 +47,83 @@
     for (const id of [...pointers.keys()]) release(id);
     emit('clear');
   };
+  // Pointer events remain independent for movement + attack. Suppress the
+  // browser's separate pinch gesture, including WebKit's legacy gesture events.
+  const cancel = e => { if (e.cancelable) e.preventDefault(); };
+  const multi = e => { if (e.touches.length > 1) cancel(e); };
+  for (const type of ['touchstart','touchmove']) document.addEventListener(type,multi,{passive:false,capture:true});
+  for (const type of ['gesturestart','gesturechange','gestureend']) document.addEventListener(type,cancel,{passive:false});
+  const canLock = phone && typeof window.screen.orientation?.lock === 'function';
+  async function lockLandscape() {
+    if (!canLock) return;
+    try {
+      if (document.fullscreenEnabled && !document.fullscreenElement) {
+        await document.documentElement.requestFullscreen({navigationUI:'hide'});
+      }
+      await window.screen.orientation.lock('landscape');
+    } catch {
+      // Safari and embedded browsers may require a physical turn.
+      $('landscape').hidden = true;
+    }
+  }
+  $('landscape').hidden = !canLock;
+  $('landscape').addEventListener('click',lockLandscape);
+  function checkOrientation() {
+    const stop = isPortrait();
+    if (stop) {
+      $('rotate').style.width = window.innerWidth + 'px';
+      $('rotate').style.height = window.innerHeight + 'px';
+    }
+    if (blocked === stop) return;
+    blocked = stop;
+    queue.length = 0;
+    clear();
+    emit(stop ? 'portrait' : 'landscape');
+    document.body.classList.toggle('rotated',stop);
+    $('rotate').hidden = !stop;
+    if (!stop) {
+      sizeCanvas();
+      canvas.focus({preventScroll:true});
+    }
+  }
+  portrait.addEventListener('change',checkOrientation);
+  window.addEventListener('resize',checkOrientation);
+  window.visualViewport?.addEventListener('resize',checkOrientation);
+  window.addEventListener('orientationchange',()=>requestAnimationFrame(checkOrientation));
+  checkOrientation();
+
+  // Reserve native pixels for story pages. During combat only, lower the cost
+  // of filling a HiDPI phone screen after sustained misses, never on one hitch.
+  if (phone) {
+    const levels = [1152,960,800];
+    let index=0, since=0, frames=0, bad=0, good=0, lastChange=0, lastCheck=0;
+    function pace(now) {
+      if (now-lastCheck>240) {
+        lastCheck=now;
+        if (blocked!==isPortrait()) checkOrientation();
+      }
+      if (screen!=='play' || blocked || document.hidden || !since || now-since>2400) {
+        since=now; frames=bad=good=0;
+      } else if (now-since>=1100) {
+        frames++;
+        const fps=frames*1000/(now-since);
+        bad=fps<48 ? bad+1 : 0;
+        good=fps>57 ? good+1 : 0;
+        const next=bad>=2 ? Math.min(index+1,levels.length-1)
+          : good>=10 && now-lastChange>30000 ? Math.max(0,index-1) : index;
+        if (index!==next) {
+          index=next;
+          playWidth=levels[index];
+          lastChange=now;
+          bad=good=0;
+          sizeCanvas();
+        }
+        since=now; frames=0;
+      } else frames++;
+      requestAnimationFrame(pace);
+    }
+    requestAnimationFrame(pace);
+  }
   function press(id,b) {
     if (pointers.get(id) === b) return;
     release(id);
@@ -67,10 +172,12 @@
   }
   function draw() {
     document.body.classList.toggle('touch',touch);
-    document.body.dataset.screen=screen;
+    if (document.body.dataset.screen!==screen) {
+      document.body.dataset.screen=screen;
+      if (phone) sizeCanvas();
+    }
     const [,,tip,context,lesson,staff,room,muted,music,fx,still,slow,manual]=state;
     controls.hidden=screen!=='play'||!touch;
-    $('tips').hidden=!touch;
     $('context').hidden=!context||tip==='重试';
     $('context').textContent=context==='execute'?'斩杀':'互动';
     $('context').dataset.act=context;
@@ -136,7 +243,8 @@
     clear(); touch=value; draw();
   }
   function begin(){
-    if (screen!=='ready'||starting) return;
+    if (screen!=='ready'||starting||blocked) return;
+    if (canLock && !document.fullscreenElement) lockLandscape();
     starting=true;
     canvas.focus({preventScroll:true});
     emit('begin');
@@ -160,6 +268,7 @@
   document.addEventListener('pointerdown',e=>{if (panel && !sheet.contains(e.target)) {panel='';draw();} },true);
   canvas.addEventListener('touchend',begin,{passive:true});
   window.addEventListener('keydown',e=>{
+    if (blocked) {e.preventDefault();e.stopImmediatePropagation();return;}
     if (e.ctrlKey||e.metaKey||e.altKey) return;
     if (screen==='ready' && ['Enter','Space'].includes(e.code)) {begin(); e.preventDefault();return;}
     if (screen==='load') return;
@@ -188,12 +297,18 @@
   try {
     const missing=Engine.getMissingFeatures({threads:false});
     if (missing.length) {fail('当前浏览器无法启动游戏，请使用支持 WebGL 2 和 WebAssembly 的浏览器。');return;}
-    const engine=new Engine(gameOptions);
-    engine.startGame({canvas,onProgress:(current,total)=>{
+    // One URL and one engine. Fetch only the pack for this device. Version the
+    // request independently of the path Godot opens inside its virtual FS.
+    const pack = phone && gameOptions.fileSizes['mobile.pck'] ? 'mobile.pck' : 'index.pck';
+    const url = pack + '?v=' + gameOptions.fileSizes[pack];
+    gameOptions.fileSizes[url] = gameOptions.fileSizes[pack];
+    const engine=new Engine({...gameOptions,canvas,args:['--main-pack',pack,...gameOptions.args],onProgress:(current,total)=>{
       if (screen!=='load'||total<=0) return;
       const progress=Math.min(100,Math.floor(100*current/total));
       $('notice').textContent=progress<100?'正在进入梦境　'+progress+'%':'正在唤醒多乐…';
       $('loading').querySelector('progress').value=progress;
-    }}).catch(err=>{console.error(err);fail('载入失败，请检查网络后再试。');});
+    }});
+    Promise.all([engine.init(gameOptions.executable),engine.preloadFile(url,pack)])
+      .then(()=>engine.start()).catch(err=>{console.error(err);fail('载入失败，请检查网络后再试。');});
   } catch(err) {console.error(err);fail('游戏未能启动，请重新载入。');}
 })();
