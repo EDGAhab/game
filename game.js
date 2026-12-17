@@ -10,6 +10,12 @@
   const webkit = /AppleWebKit/.test(navigator.userAgent) && !/Chrome|Chromium|Edg\//.test(navigator.userAgent);
   const stableBuffer = phone && webkit;
   const params=new URLSearchParams(location.search);
+  // Pick one buffer for mobile WebKit before creating the GL context.
+  // Resizing it during play can blank the canvas on WebKit. CSS, input
+  // coordinates and the game's 1152x648 design space remain unchanged.
+  const quality=params.get('quality');
+  const phoneScreen=Math.min(window.screen.width,window.screen.height)<=560;
+  const fixedWidth=quality==='hd' ? 1152 : quality==='fast' ? 768 : phoneScreen ? 864 : 1152;
   document.documentElement.classList.toggle('mobile-page',phone);
   document.body.classList.toggle('handheld',phone);
   const installed = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches ||
@@ -24,10 +30,8 @@
     // A WebKit canvas can go transparent when reallocated between a comic
     // and gameplay. Keep one 16:9 buffer, including when booting in portrait.
     if (stableBuffer) {
-      // One game pixel per design pixel. Avoid fractional glyph/texel
-      // resampling inside Godot before Safari scales to the display.
-      if (canvas.width!==1152) canvas.width=1152;
-      if (canvas.height!==648) canvas.height=648;
+      if (canvas.width!==fixedWidth) canvas.width=fixedWidth;
+      if (canvas.height!==fixedWidth*9/16) canvas.height=fixedWidth*9/16;
       return;
     }
     const {width} = frame.getBoundingClientRect();
@@ -336,7 +340,104 @@
     emit('begin');
   }
   $('wide-help').addEventListener('click',()=>{panel='wide';draw();});
+  // The 2D renderer submits the same eight instancing flags for each batch.
+  // Keep a shadow of the known state of this game's WebGL2 context only.
+  // Vertex offsets, buffer uploads, draws and synchronization always go through.
+  function cacheDrawState(gl) {
+    if (!phone || !gl || gl.canvas!==canvas || typeof gl.bindVertexArray!=='function' ||
+        params.get('glcache')==='0' || !Object.isExtensible(gl)) return;
+    const native=name=>gl[name].bind(gl);
+    const bindVA=native('bindVertexArray'), dropVA=native('deleteVertexArray');
+    const enable=native('enableVertexAttribArray'), disable=native('disableVertexAttribArray');
+    const divisor=native('vertexAttribDivisor'), program=native('useProgram');
+    const bind=native('bindBuffer'), drop=native('deleteBuffer');
+    const active=native('activeTexture'), texture=native('bindTexture'), remove=native('deleteTexture');
+    const one=native('uniform1ui'), many=native('uniform1uiv'), link=native('linkProgram');
+    const states=new WeakMap(), textures=[];
+    let bound, attrs, current, arrayBuffer, unit=0, uniforms=new WeakMap();
+    gl.bindVertexArray=vao=>{
+      if (bound===vao) return;
+      bindVA(vao);
+      bound=vao;
+      attrs=vao && states.get(vao);
+      if (vao && !attrs) {
+        attrs={enabled:0,known:0,instanced:0,divided:0};
+        states.set(vao,attrs);
+      }
+    };
+    gl.deleteVertexArray=vao=>{
+      if (vao===bound) { bound=undefined; attrs=null; }
+      states.delete(vao);
+      dropVA(vao);
+    };
+    gl.enableVertexAttribArray=i=>{
+      if (attrs && i<16) {
+        const bit=1<<i;
+        if (attrs.enabled&bit) return;
+        attrs.known|=bit;
+        attrs.enabled|=bit;
+      }
+      enable(i);
+    };
+    gl.disableVertexAttribArray=i=>{
+      if (attrs && i<16) {
+        const bit=1<<i;
+        if ((attrs.known&bit) && !(attrs.enabled&bit)) return;
+        attrs.known|=bit;
+        attrs.enabled&=~bit;
+      }
+      disable(i);
+    };
+    gl.vertexAttribDivisor=(i,n)=>{
+      if (attrs && i<16) {
+        const bit=1<<i;
+        if (n===0 || n===1) {
+          if ((attrs.divided&bit) && !!(attrs.instanced&bit)===!!n) return;
+          attrs.divided|=bit;
+          attrs.instanced=(attrs.instanced&~bit)|(n<<i);
+        } else attrs.divided&=~bit;
+      }
+      divisor(i,n);
+    };
+    gl.bindBuffer=(target,b)=>{
+      if (target===gl.ARRAY_BUFFER) {
+        if (b===arrayBuffer) return;
+        arrayBuffer=b;
+      }
+      bind(target,b);
+    };
+    gl.deleteBuffer=b=>{if (b===arrayBuffer) arrayBuffer=undefined;drop(b);};
+    gl.activeTexture=t=>{unit=t-gl.TEXTURE0;active(t);};
+    gl.bindTexture=(target,tex)=>{
+      if (target===gl.TEXTURE_2D) {
+        if (textures[unit]===tex) return;
+        textures[unit]=tex;
+      }
+      texture(target,tex);
+    };
+    gl.deleteTexture=tex=>{
+      for (let i=0;i<textures.length;i++) if (textures[i]===tex) textures[i]=undefined;
+      remove(tex);
+    };
+    gl.useProgram=p=>{if (current!==p) {program(p);current=p;}};
+    gl.linkProgram=p=>{uniforms=new WeakMap();link(p);};
+    gl.uniform1ui=(loc,v)=>{
+      if (loc) {
+        if (uniforms.get(loc)===v) return;
+        uniforms.set(loc,v);
+      }
+      one(loc,v);
+    };
+    gl.uniform1uiv=(...args)=>{uniforms=new WeakMap();many(...args);};
+    canvas.addEventListener('webglcontextrestored',()=>{
+      // All previous handles are invalid after a context loss.
+      bound=attrs=current=arrayBuffer=undefined;
+      textures.length=unit=0;
+      uniforms=new WeakMap();
+    });
+  }
   window.Duole={
+    cacheDrawState,
     schedule(callback){ runFrame=callback; requestAnimationFrame(pace); },
     get relief(){return relief;},
     directCanvas: phone || webkit,
