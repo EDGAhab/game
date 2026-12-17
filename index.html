@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#102c40">
+<title>多乐营救爸爸妈妈大作战！</title>
+<meta name="description" content="玩偶把爸爸妈妈藏进了梦里。和多乐一起穿过风铃镇，找回三件宝贝，挑战金冠蜂后。">
+<link rel="icon" href="paw.svg">
+<link rel="stylesheet" href="game.css">
+<link rel="preload" as="image" href="title.webp">
+
+</head>
+<body data-screen="load">
+<main id="stage">
+  <div id="frame">
+    <canvas id="canvas" tabindex="0" width="1152" height="648" aria-label="多乐营救爸爸妈妈大作战">请在支持 WebGL 2 的浏览器中打开。</canvas>
+    <div id="cover">
+      <div id="gate" role="status" aria-live="polite">
+        <div id="loading"><strong id="notice">正在走进多乐的梦…</strong><progress max="100" value="0"></progress></div>
+        <div id="start"><img src="paw.svg" alt=""> 开始冒险</div>
+      </div>
+    </div>
+  </div>
+  <div id="tips" hidden>横过手机，画面更大</div>
+  <div id="controls" hidden>
+    <div id="walk">
+      <button data-act="left" aria-label="向左"><svg viewBox="0 0 28 28"><path d="M18 5 8 14l10 9Z"/></svg></button>
+      <button data-act="right" aria-label="向右"><svg viewBox="0 0 28 28"><path d="m10 5 10 9-10 9Z"/></svg></button>
+      <button data-act="down" aria-label="下穿平台"><svg viewBox="0 0 28 28"><path d="m5 10 9 10 9-10Z"/></svg></button>
+    </div>
+    <div id="fight">
+      <button data-act="change">切换</button>
+      <button data-act="roll">翻滚</button>
+      <button data-act="guard">格挡</button>
+      <button data-act="jump">跳跃</button>
+      <button data-act="attack"><img src="paw.svg" alt=""><span>攻击</span></button>
+    </div>
+    <button id="context" data-act="use" hidden>互动</button>
+    <button id="retry" data-act="retry" hidden>重试</button>
+  </div>
+  <div id="toolbar" hidden></div>
+  <div id="sheet" role="dialog" aria-label="游戏菜单" hidden></div>
+</main>
+<div id="fault" role="alert" hidden><p></p><button onclick="location.reload()">重新载入</button></div>
+<noscript>需要开启 JavaScript 才能进入游戏。</noscript>
+<script src="index.js"></script>
+<script>const gameOptions={"args":[],"canvasResizePolicy":0,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":36916176,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};</script>
+<script src="game.js"></script>
+</body></html>
+
