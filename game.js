@@ -9,6 +9,9 @@
     (navigator.maxTouchPoints > 0 && !matchMedia('(hover:hover)').matches);
   const webkit = /AppleWebKit/.test(navigator.userAgent) && !/Chrome|Chromium|Edg\//.test(navigator.userAgent);
   const stableBuffer = phone && webkit;
+  const installed = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches ||
+    matchMedia('(display-mode: fullscreen)').matches;
+  const safariHelp = phone && /iPhone|iPod|iPad/.test(navigator.userAgent) && webkit && !installed && !document.fullscreenEnabled;
   const portrait = matchMedia('(orientation:portrait)');
   // During mobile WebKit rotations the media query can lag the window resize.
   const isPortrait = () => phone && window.innerHeight > window.innerWidth;
@@ -64,12 +67,12 @@
   for (const type of ['gesturestart','gesturechange','gestureend']) document.addEventListener(type,cancel,{passive:false});
   const canLock = phone && typeof window.screen.orientation?.lock === 'function';
   async function lockLandscape() {
-    if (!canLock) return;
+    if (!phone || installed) return;
     try {
       if (document.fullscreenEnabled && !document.fullscreenElement) {
         await document.documentElement.requestFullscreen({navigationUI:'hide'});
       }
-      await window.screen.orientation.lock('landscape');
+      if (canLock) await window.screen.orientation.lock('landscape');
     } catch {
       // Safari and embedded browsers may require a physical turn.
       $('landscape').hidden = true;
@@ -86,6 +89,7 @@
     if (blocked === stop) return;
     blocked = stop;
     queue.length = 0;
+    if (screen==='ready') starting=false;
     clear();
     emit(stop ? 'portrait' : 'landscape');
     document.body.classList.toggle('rotated',stop);
@@ -100,42 +104,66 @@
   window.visualViewport?.addEventListener('resize',checkOrientation);
   window.addEventListener('orientationchange',()=>requestAnimationFrame(checkOrientation));
   checkOrientation();
+  function resume() {
+    checkOrientation();
+    if (!blocked) sizeCanvas();
+  }
+  window.addEventListener('pageshow',resume);
+  window.addEventListener('focus',resume);
 
-  // Reserve native pixels for story pages. During combat only, lower the cost
-  // of filling a HiDPI phone screen after sustained misses, never on one hitch.
-  if (phone) {
-    const levels = [1152,960,800];
-    let index=0, since=0, frames=0, bad=0, good=0, lastChange=0, lastCheck=0;
-    function pace(now) {
-      if (now-lastCheck>240) {
-        lastCheck=now;
-        if (blocked!==isPortrait()) checkOrientation();
-      }
-      if (stableBuffer) {
-        requestAnimationFrame(pace);
-        return;
-      }
-      if (screen!=='play' || blocked || document.hidden || !since || now-since>2400) {
-        since=now; frames=bad=good=0;
-      } else if (now-since>=1100) {
-        frames++;
-        const fps=frames*1000/(now-since);
-        bad=fps<48 ? bad+1 : 0;
-        good=fps>57 ? good+1 : 0;
-        const next=bad>=2 ? Math.min(index+1,levels.length-1)
-          : good>=10 && now-lastChange>30000 ? Math.max(0,index-1) : index;
-        if (index!==next) {
-          index=next;
-          playWidth=levels[index];
-          lastChange=now;
-          bad=good=0;
-          sizeCanvas();
-        }
-        since=now; frames=0;
-      } else frames++;
-      requestAnimationFrame(pace);
+  // Pace Godot itself on ProMotion screens. Keep 120 Hz fixed physics.
+  // A missed slot is never queued up as a second render on the same refresh.
+  const frameMs=1000/60, levels=[1152,960,800];
+  let due=0, runFrame, previous=0, since=0, frames=0, missed=0, relief=false;
+  let index=0, bad=0, good=0, lastChange=0, lastCheck=0;
+  const meter=phone && new URLSearchParams(location.search).get('fps')==='1'
+    ? document.body.appendChild(document.createElement('output')) : null;
+  if (meter) {meter.id='fps';meter.hidden=true;}
+  function pace(now) {
+    if (now-lastCheck>240) {
+      lastCheck=now;
+      if (blocked!==isPortrait()) checkOrientation();
     }
-    requestAnimationFrame(pace);
+    if (now<due-1.5 && now-previous<14.5) {
+      requestAnimationFrame(pace);
+      return;
+    }
+    due=now+frameMs+Math.max(-frameMs*.5,Math.min(1.5,due ? due-now : 0));
+    const active=screen==='play' && !blocked && !document.hidden;
+    if (!active || !since || now-previous>500) {
+      since=now; frames=missed=bad=good=0;
+      if (meter && !meter.hidden) meter.hidden=true;
+    } else {
+      frames++;
+      if (now-previous>22) missed++;
+      if (now-since>=750) {
+        const fps=frames*1000/(now-since);
+        if (meter) {
+          meter.textContent=Math.round(fps)+' FPS';
+          meter.hidden=false;
+        }
+        bad=fps<53 || missed>frames*.18 ? bad+1 : 0;
+        good=fps>57 && missed<frames*.07 ? good+1 : 0;
+        if (bad>=1) relief=true;
+        else if (good>=4) relief=false;
+        // Reallocating the WebKit framebuffer risks a blank presentation.
+        // That path keeps 1280 x 720 and sheds only secondary particles.
+        if (!stableBuffer) {
+          const next=bad>=3 ? Math.min(index+1,levels.length-1)
+            : good>=14 && now-lastChange>30000 ? Math.max(0,index-1) : index;
+          if (index!==next) {
+            index=next;
+            playWidth=levels[index];
+            lastChange=now;
+            bad=good=0;
+            sizeCanvas();
+          }
+        }
+        since=now; frames=missed=0;
+      }
+    }
+    previous=now;
+    runFrame(now);
   }
   function press(id,b) {
     if (pointers.get(id) === b) return;
@@ -168,6 +196,7 @@
     b.dataset.command=action;
     b.addEventListener('click',e=>{
       e.preventDefault();
+      if (action==='wide') {panel=action;draw();return;}
       if (action==='options' || action==='toys') {clear();panel=action; draw();return;}
       if (action==='close') {panel='';canvas.focus({preventScroll:true});draw();return;}
       if (action==='full') {
@@ -190,6 +219,7 @@
       if (phone) sizeCanvas();
     }
     const [,,tip,context,lesson,staff,room,muted,music,fx,still,slow,manual]=state;
+    $('wide-help').hidden=!safariHelp || !['load','ready'].includes(screen) || !!panel;
     controls.hidden=screen!=='play'||!touch;
     $('context').hidden=!context||tip==='重试';
     $('context').textContent=context==='execute'?'斩杀':'互动';
@@ -237,7 +267,18 @@
     list.className='list';
     sheet.replaceChildren(h,list);
     const item=(...args)=>add(list,...args);
-    if (panel==='toys') {
+    if (panel==='wide') {
+      h.textContent='在 iPhone 上横屏玩';
+      list.className='instructions';
+      for (const text of [
+        '本次隐藏　点地址栏左边的页面菜单 → 更多 → 隐藏工具栏。',
+        '每次全屏　点 Safari 的共享按钮 → 添加到主屏幕。若有“作为网页 App 打开”，请开启，再点“添加”。以后点桌面的爪印图标进入。'
+      ]) {
+        const p=document.createElement('p');
+        p.textContent=text;
+        list.append(p);
+      }
+    } else if (panel==='toys') {
       ['垂耳兔','腊肠犬','长颈鹿','灰绒蝠','蓝鸟','雏菊','玫瑰','卷毛狮','蜂后'].forEach((label,i)=>item(label,String(i+1)));
       if (screen==='album') item('全部','0');
     } else {
@@ -246,6 +287,7 @@
       item('音乐 '+level[music],'music'); item('音效 '+level[fx],'fx');
       item('首领试炼','boss');item('大乱斗','wave');item('招式练习','practice');
       item('玩偶图鉴','gallery');item('重温开场','intro');item('预览结尾','ending');
+      if (safariHelp) item('隐藏工具栏','wide');
       if (document.fullscreenEnabled) item(document.fullscreenElement?'退出全屏':'全屏','full');
       if (tip && screen==='map') item('跳过教程','skipLesson');
     }
@@ -257,21 +299,27 @@
   }
   function begin(){
     if (screen!=='ready'||starting||blocked) return;
-    if (canLock && !document.fullscreenElement) lockLandscape();
+    if (phone && !document.fullscreenElement) lockLandscape();
     starting=true;
     canvas.focus({preventScroll:true});
     emit('begin');
   }
+  $('wide-help').addEventListener('click',()=>{panel='wide';draw();});
   window.Duole={
+    schedule(callback){ runFrame=callback; requestAnimationFrame(pace); },
+    get relief(){return relief;},
     directCanvas: phone || webkit,
     mobile: phone,
     get touchMode(){return touch;},
     take(){return queue.length?queue.splice(0).join(','):'';},
     render(value){
       state=value.split('|');
-      if (screen!==state[0] || mode!==state[1]) {clear();panel='';}
+      if (screen!==state[0] || mode!==state[1]) {
+        clear();
+        if (panel!=='wide' || state[0]!=='ready') panel='';
+      }
       [screen,mode]=state;
-      if (screen!=='ready') $('cover').hidden=true;
+      $('cover').hidden=screen!=='ready';
       draw();
     }
   };
@@ -300,7 +348,7 @@
   window.addEventListener('blur',clear);
   window.addEventListener('pagehide',clear);
   window.addEventListener('orientationchange',clear);
-  document.addEventListener('visibilitychange',()=>{if (document.hidden) clear();});
+  document.addEventListener('visibilitychange',()=>{if (document.hidden) clear();else resume();});
   document.addEventListener('fullscreenchange',draw);
   document.addEventListener('contextmenu',e=>e.preventDefault());
   canvas.addEventListener('wheel',e=>e.preventDefault(),{passive:false});
@@ -309,6 +357,10 @@
     $('fault').hidden=false;
     $('fault').querySelector('p').textContent=msg;
   };
+  canvas.addEventListener('webglcontextlost',()=>{
+    clear();
+    fail('游戏画面已中断，请重新载入。');
+  });
   try {
     const missing=Engine.getMissingFeatures({threads:false});
     if (missing.length) {fail('当前浏览器无法启动游戏，请使用支持 WebGL 2 和 WebAssembly 的浏览器。');return;}
