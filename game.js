@@ -7,12 +7,21 @@
   const frame = $('frame');
   const phone = matchMedia('(pointer:coarse)').matches ||
     (navigator.maxTouchPoints > 0 && !matchMedia('(hover:hover)').matches);
+  const webkit = /AppleWebKit/.test(navigator.userAgent) && !/Chrome|Chromium|Edg\//.test(navigator.userAgent);
+  const stableBuffer = phone && webkit;
   const portrait = matchMedia('(orientation:portrait)');
   // During mobile WebKit rotations the media query can lag the window resize.
   const isPortrait = () => phone && window.innerHeight > window.innerWidth;
   let blocked = false;
   let playWidth = 1152;
   function sizeCanvas() {
+    // A WebKit canvas can go transparent when reallocated between a comic
+    // and gameplay. Keep one 16:9 buffer, including when booting in portrait.
+    if (stableBuffer) {
+      if (canvas.width!==1280) canvas.width=1280;
+      if (canvas.height!==720) canvas.height=720;
+      return;
+    }
     const {width} = frame.getBoundingClientRect();
     if (!width) return;
     if (isPortrait()) return;
@@ -101,6 +110,10 @@
       if (now-lastCheck>240) {
         lastCheck=now;
         if (blocked!==isPortrait()) checkOrientation();
+      }
+      if (stableBuffer) {
+        requestAnimationFrame(pace);
+        return;
       }
       if (screen!=='play' || blocked || document.hidden || !since || now-since>2400) {
         since=now; frames=bad=good=0;
@@ -250,6 +263,8 @@
     emit('begin');
   }
   window.Duole={
+    directCanvas: phone || webkit,
+    mobile: phone,
     get touchMode(){return touch;},
     take(){return queue.length?queue.splice(0).join(','):'';},
     render(value){
