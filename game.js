@@ -10,7 +10,6 @@
   const webkit = /AppleWebKit/.test(navigator.userAgent) && !/Chrome|Chromium|Edg\//.test(navigator.userAgent);
   const stableBuffer = phone && webkit;
   const params=new URLSearchParams(location.search);
-  const allowInset=stableBuffer && params.get('full')!=='1';
   document.documentElement.classList.toggle('mobile-page',phone);
   document.body.classList.toggle('handheld',phone);
   const installed = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches ||
@@ -42,7 +41,6 @@
     if (canvas.height !== h) canvas.height = h;
   }
   function watchDensity() {
-    if (stableBuffer) document.body.style.setProperty('--density',String(window.devicePixelRatio));
     sizeCanvas();
     matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`).addEventListener('change', watchDensity, {once:true});
   }
@@ -123,18 +121,14 @@
   const frameMs=1000/60, levels=[1152,960,800];
   let due=0, runFrame, previous=0, since=0, frames=0, missed=0, relief=false;
   let index=0, bad=0, good=0, lastChange=0, lastCheck=0;
-  // Escalate in one direction during a fight. Expanding and shrinking in
-  // response to each burst would move the scene under the player's thumbs.
-  let fastBlit=false, compact=false;
+  // Use the same full-size frame throughout play. On 3x WebKit, select
+  // the pixel-art filter before the first fight, not mid-swing.
+  let fastBlit=stableBuffer && window.devicePixelRatio>=2.5;
+  if (fastBlit) document.body.classList.add('fast-blit');
   function trimCompositing(fps) {
-    if (!stableBuffer || window.devicePixelRatio<2) return;
-    if (!fastBlit && (bad>=2 || fps<42)) {
+    if (!fastBlit && window.devicePixelRatio>=2 && (bad>=2 || fps<42)) {
       fastBlit=true;
       document.body.classList.add('fast-blit');
-      bad=good=0;
-    } else if (fastBlit && allowInset && !compact && bad>=2 && fps<52) {
-      compact=true;
-      document.body.classList.add('compact-play');
       bad=good=0;
     }
   }
