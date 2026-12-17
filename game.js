@@ -9,6 +9,10 @@
     (navigator.maxTouchPoints > 0 && !matchMedia('(hover:hover)').matches);
   const webkit = /AppleWebKit/.test(navigator.userAgent) && !/Chrome|Chromium|Edg\//.test(navigator.userAgent);
   const stableBuffer = phone && webkit;
+  const params=new URLSearchParams(location.search);
+  const allowInset=stableBuffer && params.get('full')!=='1';
+  document.documentElement.classList.toggle('mobile-page',phone);
+  document.body.classList.toggle('handheld',phone);
   const installed = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches ||
     matchMedia('(display-mode: fullscreen)').matches;
   const safariHelp = phone && /iPhone|iPod|iPad/.test(navigator.userAgent) && webkit && !installed && !document.fullscreenEnabled;
@@ -21,8 +25,10 @@
     // A WebKit canvas can go transparent when reallocated between a comic
     // and gameplay. Keep one 16:9 buffer, including when booting in portrait.
     if (stableBuffer) {
-      if (canvas.width!==1280) canvas.width=1280;
-      if (canvas.height!==720) canvas.height=720;
+      // One game pixel per design pixel. Avoid fractional glyph/texel
+      // resampling inside Godot before Safari scales to the display.
+      if (canvas.width!==1152) canvas.width=1152;
+      if (canvas.height!==648) canvas.height=648;
       return;
     }
     const {width} = frame.getBoundingClientRect();
@@ -36,6 +42,7 @@
     if (canvas.height !== h) canvas.height = h;
   }
   function watchDensity() {
+    if (stableBuffer) document.body.style.setProperty('--density',String(window.devicePixelRatio));
     sizeCanvas();
     matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`).addEventListener('change', watchDensity, {once:true});
   }
@@ -116,7 +123,22 @@
   const frameMs=1000/60, levels=[1152,960,800];
   let due=0, runFrame, previous=0, since=0, frames=0, missed=0, relief=false;
   let index=0, bad=0, good=0, lastChange=0, lastCheck=0;
-  const meter=phone && new URLSearchParams(location.search).get('fps')==='1'
+  // Escalate in one direction during a fight. Expanding and shrinking in
+  // response to each burst would move the scene under the player's thumbs.
+  let fastBlit=false, compact=false;
+  function trimCompositing(fps) {
+    if (!stableBuffer || window.devicePixelRatio<2) return;
+    if (!fastBlit && (bad>=2 || fps<42)) {
+      fastBlit=true;
+      document.body.classList.add('fast-blit');
+      bad=good=0;
+    } else if (fastBlit && allowInset && !compact && bad>=2 && fps<52) {
+      compact=true;
+      document.body.classList.add('compact-play');
+      bad=good=0;
+    }
+  }
+  const meter=phone && params.get('fps')==='1'
     ? document.body.appendChild(document.createElement('output')) : null;
   if (meter) {meter.id='fps';meter.hidden=true;}
   function pace(now) {
@@ -146,9 +168,9 @@
         good=fps>57 && missed<frames*.07 ? good+1 : 0;
         if (bad>=1) relief=true;
         else if (good>=4) relief=false;
-        // Reallocating the WebKit framebuffer risks a blank presentation.
-        // That path keeps 1280 x 720 and sheds only secondary particles.
-        if (!stableBuffer) {
+        // WebKit keeps the same WebGL context and bitmap across all scenes.
+        if (stableBuffer) trimCompositing(fps);
+        else {
           const next=bad>=3 ? Math.min(index+1,levels.length-1)
             : good>=14 && now-lastChange>30000 ? Math.max(0,index-1) : index;
           if (index!==next) {
@@ -173,6 +195,21 @@
     pointers.set(id,b);
     b.classList.add('held');
   }
+  // Cache the hit regions until the next layout change. A continuous
+  // two-finger slide must not force synchronous DOM hit tests every move.
+  const walk=$('walk');
+  let padRects=null;
+  const resetPad=()=>{ padRects=null; };
+  window.addEventListener('resize',resetPad);
+  new ResizeObserver(resetPad).observe(walk);
+  function walkButton(x,y) {
+    if (!padRects) padRects=Array.from(walk.children,b=>[b,b.getBoundingClientRect()]);
+    for (const [b,r] of padRects) {
+      const dx=(x-r.left)/r.width-.5,dy=(y-r.top)/r.height-.5;
+      if (dx*dx+dy*dy<=.25) return b;
+    }
+    return null;
+  }
   controls.addEventListener('pointerdown', e => {
     const b=e.target.closest('[data-act]');
     if (!b || e.button!==0) return;
@@ -183,7 +220,7 @@
   controls.addEventListener('pointermove',e=>{
     const b=pointers.get(e.pointerId);
     if (!b || !b.closest('#walk')) return;
-    const target=document.elementFromPoint(e.clientX,e.clientY)?.closest('#walk button');
+    const target=walkButton(e.clientX,e.clientY);
     if (target) press(e.pointerId,target);
   });
   for (const type of ['pointerup','pointercancel','lostpointercapture']) {

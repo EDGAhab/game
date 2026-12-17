@@ -87,3 +87,28 @@ button:active,button.held{background:#ffdf86!important;color:#5c321e!important;t
   .touch:is([data-screen=comic],[data-screen=last]) #toolbar button:nth-child(3){grid-column:2;grid-row:1}
   .touch:is([data-screen=comic],[data-screen=last]) #toolbar button:nth-child(n+4){grid-column:2}
 }
+
+/* Mobile WebKit can repaint the entire area below the translucent controls
+   at device resolution. Keep this layer opaque, with cheap button edges. */
+html.mobile-page{background:#102c40}
+body.handheld{background:none}
+.handheld #controls{contain:layout paint}
+.handheld #controls button,.handheld #toolbar button{box-shadow:none;border-color:#b8c9c4}
+.handheld #walk,.handheld #fight{transform:translateZ(0)}
+.handheld[data-screen=play] #toolbar{transform:translateZ(0)}
+.handheld #walk button,.handheld #fight button:not([data-act=jump],[data-act=attack],[data-act=roll],[data-act=guard]),.handheld #toolbar button:not(.primary){background:#173b50}
+.handheld #fight [data-act=jump]{background:#217369}
+.handheld #fight [data-act=attack]{background:#ffcf69;box-shadow:0 3px #8b4628}
+.handheld #controls .goal{outline:3px solid #ffbc48;box-shadow:0 0 0 5px #6a4329}
+.handheld #controls button.held{box-shadow:inset 0 -3px #e19f3c}
+.handheld #controls #context[data-act=execute]{outline:2px solid #ffe081}
+@media (min-resolution:2dppx) {
+  .fast-blit[data-screen=play] #canvas{image-rendering:pixelated}
+}
+@media (orientation:landscape) {
+  /* Bound only the presentation area after sustained misses. Never resize
+     the backing buffer, the controls, or the camera's field of view. */
+  .compact-play[data-screen=play] #frame{
+    width:min(100vw,177.77778dvh,max(145.45455dvh,calc(1920px / var(--density,3))))
+  }
+}
