@@ -196,6 +196,37 @@
   // Cache the hit regions until the next layout change. A continuous
   // two-finger slide must not force synchronous DOM hit tests every move.
   const walk=$('walk');
+  // Appearance preferences are independent from the Godot save and hit areas.
+  const padPrefs={
+    size:{small:'小',normal:'中',large:'大'},
+    tone:{light:'轻透',normal:'柔和',solid:'清晰'}
+  };
+  const prefKey='duole.controls.v1';
+  try {
+    const saved=JSON.parse(localStorage.getItem(prefKey));
+    for (const [key,values] of Object.entries(padPrefs))
+      if (Object.keys(values).includes(saved?.[key])) controls.dataset[key]=saved[key];
+  } catch {} // A private tab may disable storage. Keep the defaults.
+  function padSettings(panelList) {
+    for (const [key,values] of Object.entries(padPrefs)) {
+      const label=document.createElement('strong');
+      label.textContent=key==='size'?'按键大小':'底色';
+      panelList.append(label);
+      for (const [value,title] of Object.entries(values)) {
+        const b=document.createElement('button');
+        b.textContent=title;
+        b.dataset.choice=key;
+        b.setAttribute('aria-pressed',String(value===(controls.dataset[key] || 'normal')));
+        b.addEventListener('click',()=>{
+          controls.dataset[key]=value;
+          for (const sibling of panelList.querySelectorAll('[data-choice="'+key+'"]'))
+            sibling.setAttribute('aria-pressed',String(sibling===b));
+          try {localStorage.setItem(prefKey,JSON.stringify(controls.dataset));} catch {}
+        });
+        panelList.append(b);
+      }
+    }
+  }
   let padRects=null;
   const resetPad=()=>{ padRects=null; };
   window.addEventListener('resize',resetPad);
@@ -232,7 +263,7 @@
     b.addEventListener('click',e=>{
       e.preventDefault();
       if (action==='wide') {panel=action;draw();return;}
-      if (action==='options' || action==='toys') {clear();panel=action; draw();return;}
+      if (action==='options' || action==='toys' || action==='pads') {clear();panel=action; draw();return;}
       if (action==='close') {panel='';canvas.focus({preventScroll:true});draw();return;}
       if (action==='full') {
         const full=document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
@@ -260,7 +291,10 @@
     $('context').textContent=context==='execute'?'斩杀':'互动';
     $('context').dataset.act=context;
     $('retry').hidden=tip!=='重试';
-    $('controls').querySelector('[data-act=attack] span').textContent=staff==='1'?'施法':'攻击';
+    const attack=controls.querySelector('[data-act=attack]');
+    attack.classList.toggle('casting',staff==='1');
+    attack.querySelector('span').textContent=staff==='1'?'施法':'攻击';
+    attack.setAttribute('aria-label',staff==='1'?'施法':'攻击');
     const goals={向左:'left',向右:'right',切换:'change',翻滚:'roll',格挡:'guard',攻击:'attack',重试:'retry'};
     controls.querySelectorAll('button').forEach(b=>b.classList.toggle('goal',b.dataset.act===goals[tip]));
     bar.replaceChildren();
@@ -275,6 +309,7 @@
       tool('重试','retry');
       if (lesson==='1') tool('重玩教程','lesson');
       if (mode!=='adventure') tool('返回冒险',mode);
+      if (touch) tool('按键','pads');
       tool('更多','options');
     } else if (screen==='album' && touch) {
       tool('玩偶','toys'); tool('换动作','next');
@@ -302,7 +337,23 @@
     list.className='list';
     sheet.replaceChildren(h,list);
     const item=(...args)=>add(list,...args);
-    if (panel==='wide') {
+    if (panel==='pads') {
+      h.textContent='触屏按键';
+      const guide=document.createElement('div');
+      guide.className='key-guide';
+      for (const key of $('fight').querySelectorAll('button:not(#context)')) {
+        const entry=document.createElement('div');
+        const icon=key.querySelector(key.classList.contains('casting')?'.staff':'svg');
+        entry.append(icon.cloneNode(true),key.getAttribute('aria-label'));
+        guide.append(entry);
+      }
+      list.before(guide);
+      list.className='list pad-options';
+      padSettings(list);
+      const note=document.createElement('p');
+      note.textContent='只改变按键外观，手指能点到的范围不变。';
+      sheet.append(note);
+    } else if (panel==='wide') {
       h.textContent='在 iPhone 上横屏玩';
       list.className='instructions';
       for (const text of [

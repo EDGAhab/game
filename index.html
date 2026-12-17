@@ -8,12 +8,12 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="多乐大冒险">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="manifest" href="game.webmanifest?v=0186">
+<link rel="manifest" href="game.webmanifest?v=0187">
 <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
 <title>多乐营救爸爸妈妈大作战！</title>
 <meta name="description" content="玩偶把爸爸妈妈藏进了梦里。和多乐一起穿过风铃镇，找回三件宝贝，挑战金冠蜂后。">
 <link rel="icon" href="paw.svg">
-<link rel="stylesheet" href="game.css?v=0186">
+<link rel="stylesheet" href="game.css?v=0187">
 <link rel="preload" as="image" href="title.webp">
 
 </head>
@@ -36,13 +36,52 @@
       <button data-act="down" aria-label="下穿平台"><svg viewBox="0 0 28 28"><path d="m5 10 9 10 9-10Z"/></svg></button>
     </div>
     <div id="fight">
-      <button data-act="change">切换</button>
-      <button data-act="roll">翻滚</button>
-      <button data-act="guard">格挡</button>
-      <button data-act="jump">跳跃</button>
-      <button data-act="attack"><img src="paw.svg" alt=""><span>攻击</span></button>
+      <button data-act="attack" aria-label="攻击">
+        <svg class="blade" viewBox="0 0 40 40" aria-hidden="true">
+          <path d="M10 23 28 5l9-2-2 9-18 18Z" fill="#fff9d8"/>
+          <path d="M13 26 35 5 33.5 11 16 28Z" fill="#60cee3" stroke="none"/>
+          <path d="m4 33 8-8 3 3-8 8Z" fill="#9b5736"/>
+          <path d="m5 20 5 1 9 9 1 5-4-2-2-4-3-3-4-2Z" fill="#ffcd55"/>
+          <circle cx="13" cy="27" r="3" fill="#54e5d0"/><path d="m3 34 3 3" stroke-width="4"/>
+          <path d="M10 4q0 6 5 6-5 0-5 6 0-6-5-6 5 0 5-6Z" fill="#fffef3" stroke="none"/>
+        </svg>
+        <svg class="staff" viewBox="0 0 40 40" aria-hidden="true">
+          <path d="M4 34 23 15l3 3L7 37Z" fill="#ffc264"/>
+          <path d="M14 16Q13 27 25 26l6-7-10-9Z" fill="#ffd867"/>
+          <path d="m28 2 2 6 7 2-6 5 1 7-7-3-6 3 1-7-5-5 7-2Z" fill="#b6fffe"/>
+          <path d="m27 7 1 5 4 1-5 2-2 3-1-4-3-2 4-1Z" fill="#44bcdc" stroke="none"/>
+          <path d="m9 6 0 6M6 9h6m19 16v8m-4-4h8" stroke="#fff6c3"/>
+        </svg>
+        <span>攻击</span>
+      </button>
+      <button data-act="guard" aria-label="格挡">
+        <svg viewBox="0 0 32 32" aria-hidden="true">
+          <path d="M16 3Q10 7 5 7l1 10q1 7 10 12 9-5 10-12l1-10q-6 0-11-4Z" fill="#3a89ad"/>
+          <path d="M16 5v22Q7 21 8 10Z" fill="#6ed5ee" stroke="none"/>
+          <path d="m16 8 2 6 5 2-5 2-2 6-2-6-5-2 5-2Z" fill="#fff6c0" stroke="none"/>
+        </svg>
+      </button>
+      <button data-act="roll" aria-label="翻滚">
+        <svg viewBox="0 0 32 32" aria-hidden="true">
+          <path d="M5 19A11 11 0 1 1 18 28Q10 29 9 21a7 7 0 1 1 10 5" stroke-width="3"/>
+          <path d="m2 16 4 5 4-5Z" fill="currentColor"/>
+          <path d="M19 11q7 3 3 9t-9 0q-1-5 4-5Z" fill="#8ff5dc" stroke="none"/>
+        </svg>
+      </button>
+      <button data-act="jump" aria-label="跳跃">
+        <svg viewBox="0 0 32 32" aria-hidden="true">
+          <path d="M16 3 29 16l-10-3-3 10-3-10-10 3Z" fill="#b0ffe9"/>
+          <path d="m9 21-1 3m15-3 1 3m-11 3-1 2m7-2 1 2" stroke-width="2.7"/>
+        </svg>
+      </button>
+      <button data-act="change" aria-label="切换武器">
+        <svg viewBox="0 0 32 32" aria-hidden="true">
+          <path d="M5 14Q8 3 23 9M27 18Q24 29 9 23" stroke-width="3.2"/>
+          <path d="m22 4 6 7-9 2Zm-12 24-6-7 9-2Z" fill="#ffe39a"/>
+        </svg>
+      </button>
+      <button id="context" data-act="use" hidden>互动</button>
     </div>
-    <button id="context" data-act="use" hidden>互动</button>
     <button id="retry" data-act="retry" hidden>重试</button>
   </div>
   <div id="toolbar" hidden></div>
@@ -61,8 +100,8 @@
 </section>
 <div id="fault" role="alert" hidden><p></p><button onclick="location.reload()">重新载入</button></div>
 <noscript>需要开启 JavaScript 才能进入游戏。</noscript>
-<script src="index.js?v=0186" defer></script>
+<script src="index.js?v=0187" defer></script>
 <script>const gameOptions={"args":[],"canvasResizePolicy":0,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"mobile.pck":34091956,"index.pck":74549620,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};</script>
-<script src="game.js?v=0186" defer></script>
+<script src="game.js?v=0187" defer></script>
 </body></html>
 

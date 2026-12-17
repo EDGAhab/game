@@ -1,6 +1,6 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 [hidden]{display:none!important}
-:root{color-scheme:dark;--cream:#fff8dc;--gold:#ffe69e;--ink:#153449;--safe-l:max(12px,env(safe-area-inset-left));--safe-r:max(12px,env(safe-area-inset-right));--bottom:max(14px,env(safe-area-inset-bottom));--u:clamp(46px,min(8.1vw,15.8vh),82px)}
+:root{color-scheme:dark;--cream:#fff8dc;--gold:#ffe69e;--ink:#153449;--safe-l:max(12px,env(safe-area-inset-left));--safe-r:max(12px,env(safe-area-inset-right));--bottom:max(14px,env(safe-area-inset-bottom))}
 body,html{width:100%;height:100%;margin:0;overflow:hidden;overscroll-behavior:none}
 body{background:radial-gradient(ellipse at center,#2c5866,#102c40 72%);color:var(--cream);font:600 16px/1.35 system-ui,"PingFang SC","Microsoft YaHei",sans-serif}
 #stage{position:relative;width:100%;height:100%;height:100dvh;overflow:hidden;display:grid;place-items:center}
@@ -32,38 +32,149 @@ button:active,button.held{background:#ffdf86!important;color:#5c321e!important;t
 #wide-help{position:absolute;top:max(10px,env(safe-area-inset-top));right:var(--safe-r);border-radius:22px;font-size:14px;padding:9px 14px}
 .instructions{line-height:1.65;font-size:15px}
 .instructions p{margin:.6em .25em}
-#controls{position:absolute;inset:0;pointer-events:none}
-#controls button{pointer-events:auto;position:absolute;width:var(--u);height:var(--u);border-radius:50%;font-size:clamp(13px,calc(.26 * var(--u)),20px);background:#14394dcf;line-height:1.12}
-#controls .goal{border-color:#fff7bc;outline:3px solid #ffbc48;box-shadow:0 0 16px 5px #ffdf73}
-#walk,#fight{position:absolute;bottom:var(--bottom);height:calc(2.3 * var(--u))}
-#walk{left:var(--safe-l);width:calc(var(--u) * 2.65)}
-#walk svg{width:calc(var(--u)*.56);fill:currentColor;stroke:currentColor;stroke-linejoin:round;stroke-width:4}
-#walk button{bottom:calc(.65 * var(--u))}
+/* The canvas is 16:9 but the touch layer spans the whole safe viewport.
+   Size from the *visible* height so opening Safari's bars can't inflate it. */
+#controls{
+  --unit:clamp(44px,10.7vh,60px);
+  --gutter:calc(50vw - 88.88889vh);
+  --face:8%;--rest:.72;
+  position:absolute;inset:0;pointer-events:none;
+}
+@supports (height:100dvh){
+  #controls{--unit:clamp(44px,10.7dvh,60px);--gutter:calc(50vw - 88.88889dvh)}
+}
+#controls[data-size=small]{--face:14%}
+#controls[data-size=large]{--face:2%}
+#controls[data-tone=light]{--rest:.45}
+#controls[data-tone=solid]{--rest:1}
+#walk,#fight{position:absolute;bottom:var(--bottom);height:calc(2.5 * var(--unit))}
+#controls button{
+  --u:var(--unit);--plate:#14394d;--rim:#fff7da;
+  position:absolute;pointer-events:auto;isolation:isolate;
+  width:var(--u);height:var(--u);border-radius:50%;border:0;
+  font-size:clamp(12px,calc(.255 * var(--u)),16px);line-height:1.12;
+  color:white;background:none;box-shadow:none;text-shadow:0 1px 2px #102c40;
+}
+/* Only the face shrinks. A tap on the clear outer part still lands. */
+#controls button::before{
+  content:"";position:absolute;inset:var(--face);border-radius:inherit;
+  z-index:-1;pointer-events:none;background:var(--plate);border:1.5px solid var(--rim);opacity:var(--rest);
+}
+#controls button:is(.held,:active){
+  background:none!important;color:#5c321e!important;transform:none;box-shadow:none;text-shadow:none;
+}
+#controls button:is(.held,:active)::before{background:#ffdf86;opacity:1;box-shadow:inset 0 -3px #e19f3c}
+#controls button.goal::before{opacity:1;outline:3px solid #ffbc48;box-shadow:0 0 0 5px #6a4329}
+#walk{left:var(--safe-l);width:calc(2.26 * var(--unit))}
+#walk svg{width:calc(var(--u)*.44);fill:currentColor;stroke:currentColor;stroke-linejoin:round;stroke-width:4}
+#walk button{bottom:calc(.86 * var(--u))}
 #walk button[data-act=right]{right:0}
-#walk button[data-act=down]{bottom:0;left:calc(var(--u)*.825);height:calc(var(--u)*.76);border-radius:40%}
-#fight{right:var(--safe-r);width:calc(3.46 * var(--u))}
-#fight [data-act=attack]{width:calc(1.22 * var(--u));height:calc(1.22 * var(--u));bottom:.15em;right:calc(.98 * var(--u));background:linear-gradient(#ffe892f5,#ffb952ee);border:2px solid #fff3bf;color:#632f1e;box-shadow:0 3px #8b4628aa}
-#fight img{width:calc(.48 * var(--u));margin:0 auto 2px}
-#fight [data-act=jump]{right:0;bottom:calc(.85 * var(--u));background:#217369e6}
-#fight [data-act=guard]{right:calc(2.26 * var(--u));bottom:0}
-#fight [data-act=roll]{right:calc(2.37 * var(--u));bottom:calc(1.15 * var(--u))}
-#fight [data-act=change]{right:calc(1.19 * var(--u));bottom:calc(1.42 * var(--u))}
-#controls #context,#controls #retry{bottom:calc(var(--bottom) + 2.53 * var(--u));right:var(--safe-r);width:calc(1.45 * var(--u));height:calc(.84 * var(--u));border-radius:2em;background:#ffe185;color:#62311d;border:2px solid #fff4bf}
-#controls #context[data-act=execute]{background:#bd382d;color:#fff;box-shadow:0 0 14px #ffdf66}
-#controls #retry{left:var(--safe-l)}
+#walk button[data-act=down]{bottom:0;left:calc(.63 * var(--u))}
+/* One primary action and four fixed targets on the thumb's arc.
+   Offsets describe centres, in units of one small touch target. */
+#fight{right:var(--safe-r);width:max(0px,calc(var(--gutter) - var(--safe-r)));container:side / inline-size}
+#fight button{
+  --d:1;--plate:#082a41;--rim:#fff5c9;
+  width:calc(var(--d) * var(--u));height:calc(var(--d) * var(--u));
+  right:calc((var(--x) - var(--d) * .5) * var(--u));
+  bottom:calc((var(--y) - var(--d) * .5) * var(--u));
+}
+#fight button:where(:not(.held,.goal,:active))::before{box-shadow:inset 0 0 0 2px #0b273c99}
+#fight svg,.key-guide svg{
+  width:calc(.56 * var(--u));stroke:currentColor;stroke-width:2.15;
+  stroke-linecap:round;stroke-linejoin:round;fill:none;
+}
+#fight [data-act=attack]{
+  --x:1.18;--y:.75;--d:1.49;--plate:#ffcc65;--rim:#fff4be;color:#61341d;text-shadow:none;
+}
+#fight [data-act=attack]::before{
+  opacity:min(1,calc(var(--rest) + .16));border-width:2px;
+  box-shadow:inset 0 0 0 2px #b7692c,0 0 0 1px #6a392c;
+}
+#fight [data-act=attack] svg{width:calc(.94 * var(--u));stroke-width:1.9}
+#fight [data-act=attack].casting{--plate:#5de1dc;--rim:#ffeda3;color:#253760}
+#fight [data-act=attack].casting::before{box-shadow:inset 0 0 0 2px #03647a,0 0 0 1px #123748}
+#fight span,#fight .casting .blade,#fight :not(.casting)>.staff{display:none}
+#fight [data-act=guard]{--x:2.61;--y:.5;--plate:#0b375b;--rim:#a6e8ff}
+#fight [data-act=roll]{--x:2.39;--y:1.54;--plate:#114347;--rim:#97f6d9}
+#fight [data-act=jump]{--x:1.54;--y:2.15;--plate:#0b454f;--rim:#b0ffe9}
+#fight [data-act=change]{--x:.50;--y:2.04;--plate:#433059;--rim:#ffe4b9}
+#controls #context,#controls #retry{
+  --plate:#ffdf86;--rim:#fff5bc;color:#62311d;text-shadow:none;width:calc(1.45 * var(--u));border-radius:2em;
+}
+#controls #context{right:calc(3.22 * var(--u));bottom:calc(.32 * var(--u))}
+#controls #context::before,#controls #retry::before{opacity:1;border-width:2px}
+#controls #context[data-act=execute]{--plate:#b33729;color:white}
+#controls #context[data-act=execute]::before{outline:2px solid #ffe081}
+#controls #retry{left:var(--safe-l);bottom:calc(var(--bottom) + 2.05 * var(--u))}
+/* Very short windows need a shallower arc below the wooden arrow.
+   The sign sits 86 design pixels from the edge of the 648-high canvas. */
+@media (min-height:370px) and (max-height:384px){
+  #fight [data-act=attack]{--x:1.34}
+  #fight [data-act=guard]{--x:2.67}
+  #fight [data-act=roll]{--x:2.50;--y:1.55}
+  #fight [data-act=jump]{--x:1.55;--y:2.02}
+  #fight [data-act=change]{--y:1.78}
+  #controls #context{right:calc(3.3 * var(--u))}
+}
+@media (max-height:369px){
+  #fight button{--u:44px}
+  #fight [data-act=attack]{--x:1.74}
+  #fight [data-act=guard]{--x:3.2}
+  #fight [data-act=roll]{--x:2.8;--y:1.46}
+  #fight [data-act=jump]{--x:1.86;--y:2.02}
+  #fight [data-act=change]{--x:.65;--y:1.44}
+  #controls #context{right:calc(3.81 * var(--u))}
+  @container side (width < 75px){
+    #fight button{margin-right:max(0px,calc(100cqw + 13.3dvh - 59px))}
+  }
+  @container side (min-width:75px){
+    #fight [data-act=attack]{--x:.78;--y:.75}
+    #fight [data-act=guard]{--x:2.86;--y:.5}
+    #fight [data-act=roll]{--x:2.08;--y:1.23}
+    #fight [data-act=jump]{--x:1.31;--y:2.04}
+    #fight [data-act=change]{--x:.5;--y:2.77}
+    #controls #context{right:calc(3.48 * var(--u))}
+  }
+  @container side (min-width:98px){
+    #fight [data-act=guard]{--x:2.64}
+    #fight [data-act=roll]{--x:2.06;--y:1.37}
+    #fight [data-act=jump]{--x:1.58;--y:2.31}
+    #fight [data-act=change]{--x:.53;--y:2.66}
+  }
+}
+/* Rotate the same arc into the gutter if it fits beside the 16:9 frame.
+   The number of buttons in use never changes a combat key's position. */
+@container side (min-width:121px) {
+  #fight button{--u:min(36.36cqw,clamp(44px,13.5dvh,60px))}
+  #fight [data-act=attack]{--x:.76;--y:1.04}
+  #fight [data-act=guard]{--x:2.23;--y:.50}
+  #fight [data-act=roll]{--x:2.24;--y:1.56}
+  #fight [data-act=jump]{--x:1.59;--y:2.38}
+  #fight [data-act=change]{--x:.56;--y:2.61}
+  #controls #context{right:0;bottom:calc(3.23 * var(--u))}
+}
 #toolbar{position:absolute;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:6px;bottom:var(--bottom);left:50%;transform:translateX(-50%);width:94%;pointer-events:none}
 #toolbar button,#sheet button,#fault button{border-radius:18px;font-size:14px;padding:8px 14px;min-height:40px;pointer-events:auto}
 #toolbar button.primary,#sheet button.primary,#fault button{color:#62311d;background:var(--gold);border-color:#fff5cf}
-[data-screen=play] #toolbar{width:auto;right:var(--safe-r);left:auto;transform:none;bottom:auto;top:max(15vh,54px)}
+[data-screen=play] #toolbar{width:auto;right:var(--safe-r);left:auto;transform:none;bottom:auto;top:max(14vh,44px);top:max(14dvh,44px)}
 #toolbar .small{min-width:39px;padding:7px 9px}
 #sheet,#fault{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);max-height:92%;background:#143448fa;border:2px solid #eecb88;border-radius:21px;padding:16px;max-width:95%;width:min(540px,92vw);box-shadow:0 0 0 110vw #081d3059,0 8px 20px #09273755;overflow:auto;touch-action:pan-y}
 #sheet h2{margin:0 0 14px;color:var(--gold);font-size:19px;text-align:center}
 #sheet .list{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 #sheet button{padding:6px 4px;min-height:41px;background:#235268;touch-action:pan-y}
+#sheet .pad-options{grid-template-columns:1.2fr repeat(3,1fr);align-items:center}
+#sheet .pad-options strong{font-size:14px;text-align:center}
+#sheet .pad-options button[aria-pressed=true]{background:var(--gold);color:var(--ink);border-color:#fff5cf}
+#sheet .key-guide{display:flex;justify-content:space-evenly;gap:3px;margin:0 0 12px;font-size:12px}
+#sheet .key-guide div{display:grid;justify-items:center;gap:3px;color:var(--cream)}
+#sheet .key-guide svg{width:24px;height:24px}
+#sheet .key-guide :is(.blade,.staff){color:#73412c;background:#ffcf72;border-radius:50%;padding:1px}
+#sheet .pad-options+p{margin:10px 0 0;text-align:center;font-size:13px;color:#cce2e8}
 #sheet .close{margin:14px auto 0;width:100%;color:var(--ink);background:var(--cream)}
 #fault{text-align:center}
 #fault button{margin:auto}
-@media (max-height:365px){#sheet{padding:8px 12px}#sheet .list{gap:5px}#sheet button{min-height:34px}#sheet h2{margin:0 0 6px}#sheet .close{margin-top:6px}}
+@media (max-height:365px){#sheet{padding:8px 12px}#sheet .list{gap:5px}#sheet button{min-height:34px}#sheet h2{margin:0 0 6px}#sheet .close{margin-top:6px}#sheet .key-guide{margin-bottom:6px}#sheet .pad-options+p{margin-top:5px}}
 @media (orientation:landscape) {
   [data-screen=map] #frame,.touch[data-screen=album] #frame {align-self:start;width:min(100vw,calc((100dvh - 53px - var(--bottom)) * 1.777778))}
   .touch[data-screen=comic] #frame,.touch[data-screen=last] #frame {align-self:start;width:min(100vw,calc((100dvh - 36px - var(--bottom)) * 1.777778))}
@@ -72,7 +183,6 @@ button:active,button.held{background:#ffdf86!important;color:#5c321e!important;t
 }
 @media (max-height:350px) and (orientation:landscape) {
   #toolbar button{min-height:35px;padding:6px 9px}
-  #controls #context,#controls #retry{bottom:calc(var(--bottom) + 2.45 * var(--u))}
 }
 /* Landscape Safari with its two bars open. Keep all comic pixels, and use
    the empty side gutters for the controls instead of shrinking the page. */
@@ -88,22 +198,19 @@ button:active,button.held{background:#ffdf86!important;color:#5c321e!important;t
   .touch:is([data-screen=comic],[data-screen=last]) #toolbar button:nth-child(n+4){grid-column:2}
 }
 
-/* Mobile WebKit can repaint the entire area below the translucent controls
-   at device resolution. Keep this layer opaque, with cheap button edges. */
+/* Keep the static button groups on their own WebKit layers. */
 html.mobile-page{background:#102c40}
 body.handheld{background:none}
 .handheld[data-screen=play] #stage{contain:strict}
 .handheld[data-screen=play] #canvas{contain:strict;isolation:isolate}
 .handheld #controls{contain:layout paint}
-.handheld #controls button,.handheld #toolbar button{box-shadow:none;border-color:#b8c9c4}
+.handheld #toolbar button{box-shadow:none;border-color:#b8c9c4}
 .handheld #walk,.handheld #fight{transform:translateZ(0)}
 .handheld[data-screen=play] #toolbar{transform:translateZ(0)}
-.handheld #walk button,.handheld #fight button:not([data-act=jump],[data-act=attack],[data-act=roll],[data-act=guard]),.handheld #toolbar button:not(.primary){background:#173b50}
-.handheld #fight [data-act=jump]{background:#217369}
-.handheld #fight [data-act=attack]{background:#ffcf69;box-shadow:0 3px #8b4628}
-.handheld #controls .goal{outline:3px solid #ffbc48;box-shadow:0 0 0 5px #6a4329}
-.handheld #controls button.held{box-shadow:inset 0 -3px #e19f3c}
-.handheld #controls #context[data-act=execute]{outline:2px solid #ffe081}
+.handheld[data-screen=play] #toolbar button{background:#14394dce}
+@media (min-aspect-ratio: 8/3) and (max-height: 300px){
+  [data-screen=play] #toolbar{top:max(5px,env(safe-area-inset-top))}
+}
 @media (min-resolution:2dppx) {
   .fast-blit[data-screen=play] #canvas{image-rendering:pixelated}
 }
